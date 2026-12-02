@@ -30,6 +30,13 @@ npx serve .
 - `index.html`: the whole app (HTML, CSS and the JavaScript simulation)
 - `vercel.json`: optional Vercel settings (clean URLs, basic headers)
 
+## CO₂ level and year
+
+The picture shows the current CO₂ level in its top-right corner, with the year Earth had, or is projected to have, that level:
+
+- Up to today's 430 ppm: the measured record. That's NOAA's Mauna Loa annual means for 1959–2023, the Law Dome ice core before 1959, and Met Office figures for 2024–2026. Lower levels are matched to the ice ages.
+- Above today: the year on the IPCC's middle (SSP2-4.5) and very high (SSP5-8.5) emissions paths, from Meinshausen et al. (2020), *Geoscientific Model Development* 13, 3571–3605, Table 5.
+
 ## Following a photon
 
 Click any red wavy infrared photon in the picture, or press **Highlight an infrared photon**, to follow one photon. Its path is drawn in white, and each time a molecule or cloud catches it a numbered marker appears. If it falls back to the ground, it becomes heat and the trail carries on from the next infrared photon the ground gives off. A star marks where it finally escapes to space, and the bar under the picture sums up the trip: how many times it was caught, how many trips back to the ground, and how long it took.

@@ -136,7 +136,7 @@ h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px;margin-bottom:12px}
    <div class="sliders">
     <div class="sl"><label for="co2">CO₂ <output id="co2v"></output></label>
      <input type="range" id="co2" min="0" max="1200" step="10" value="430">
-     <p class="small">Carbon dioxide, parts per million</p></div>
+     <p class="small" id="co2note">Earth today (2026)</p></div>
     <div class="sl"><label for="h2o">Water vapour <output id="h2ov"></output></label>
      <input type="range" id="h2o" min="0" max="100" step="1" value="50">
      <p class="small">Humidity of the lower air</p></div>
@@ -173,6 +173,7 @@ h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px;margin-bottom:12px}
   <div class="card"><h3>Warm ground glows in infrared</h3><p>The warmer the ground, the more infrared it gives off; the amount rises with the fourth power of temperature. That is how the ground sheds heat.</p></div>
   <div class="card"><h3>Gases send some of it back</h3><p>CO₂ and water molecules absorb infrared and re-emit it in a random direction, so some heads back down. The ground warms until enough escapes to balance the sunlight.</p></div>
  </div>
+ <p class="note">When Earth had each CO₂ level: NOAA Mauna Loa annual means (1959–2023), Law Dome ice core (before 1959), Met Office figures for 2024–2026. Future years: global-mean CO₂ projections for the IPCC's middle (SSP2-4.5) and very high (SSP5-8.5) emissions paths, Meinshausen et al. (2020), <i>Geoscientific Model Development</i> 13, 3571–3605.</p>
  <p class="note">A teaching model, not a climate forecast. The photons show the process; the temperature follows their average behaviour, worked out from thousands of simulated photons with the same rules, so it doesn't jump around. Bare ground in full sun comes out at −18 °C. With today's settings (430 ppm CO₂, 50% water vapour, 30% cloud) the model settles at 15.0 °C, matching Earth's measured average surface air temperature in 2025 (14.97 °C, Copernicus/ERA5), and pre-industrial air (280 ppm) settles about 1.4 °C cooler, close to the observed 1.47 °C of warming. The planet starts already settled at the temperature for the current settings. To keep the screen readable, CO₂ molecules are drawn on a log scale, matching how real CO₂ warming slows as levels rise.</p>
 </div>
 <script>
@@ -294,10 +295,38 @@ const presets=[
 $('presets').innerHTML=presets.map((p,i)=>`<button class="chip" data-p="${i}">${p.name}</button> `).join('');
 const fmt=k=>unit==='C'?`${(k-273.15).toFixed(1)} °C`:`${((k-273.15)*9/5+32).toFixed(1)} °F`;
 
+
+// ---- when did (or will) Earth have this much CO2? ----
+// Measured: Law Dome ice core (before 1959), NOAA Mauna Loa annual means (1959-2023), Met Office figures for 2024-2026.
+const PAST=[[1750,277],[1800,281],[1850,285],[1880,289],[1900,295],[1910,300],[1920,304],[1930,306],[1940,311],[1950,313],[1959,316],
+ [1965,320.0],[1970,325.7],[1975,331.1],[1980,338.8],[1985,346.4],[1990,354.5],[1995,361.0],[2000,369.7],[2005,380.0],[2010,390.1],
+ [2015,401.0],[2020,414.2],[2023,421.1],[2024,424.6],[2025,427.0],[2026,429.4]];
+// Projected: global-mean CO2, Meinshausen et al. 2020 (GMD 13, 3571), Table 5; monotone curve through the published years.
+const PATHS={mid:{name:'middle path',pts:[[2026,429.4],[2050,506.9],[2100,602.8],[2150,626.3],[2200,643.1]]},
+ high:{name:'very high path',pts:[[2026,429.4],[2050,562.8],[2075,801.7],[2100,1135.2],[2150,1737.3],[2200,2108.3]]}};
+for(const k in PATHS){const p=PATHS[k].pts,n=p.length,d=[],m=[];for(let i=0;i<n-1;i++)d.push((p[i+1][1]-p[i][1])/(p[i+1][0]-p[i][0]));
+ m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:(d[i-1]+d[i])/2;
+ for(let i=0;i<n-1;i++){const a=m[i]/d[i],b=m[i+1]/d[i],t=a*a+b*b;if(t>9){const s=3/Math.sqrt(t);m[i]=s*a*d[i];m[i+1]=s*b*d[i]}}PATHS[k].m=m}
+function pathAt(P,y){const p=P.pts;let i=0;while(i<p.length-2&&y>p[i+1][0])i++;const [x0,y0]=p[i],[x1,y1]=p[i+1],h=x1-x0,t=(y-x0)/h,t2=t*t,t3=t2*t;
+ return(2*t3-3*t2+1)*y0+(t3-2*t2+t)*h*P.m[i]+(-2*t3+3*t2)*y1+(t3-t2)*h*P.m[i+1]}
+function pathYear(P,ppm){for(let y=2026;y<=2200;y++)if(pathAt(P,y)>=ppm)return y;return null}
+function co2Context(ppm){
+ if(ppm===0)return{tag:'',lines:['No CO₂: never the case on Earth']};
+ if(ppm<175)return{tag:'',lines:['Lower than at any time in','the last 800,000 years']};
+ if(ppm<195)return{tag:'Ice age',lines:['Like the last ice age,','about 20,000 years ago']};
+ if(ppm<270)return{tag:'',lines:['Like the end of the last ice age,','about 11,000–18,000 years ago']};
+ if(ppm<285)return{tag:'Pre-industrial',lines:['Before the Industrial Revolution,','around 1750–1850']};
+ if(ppm>=428.5&&ppm<=431)return{tag:'Today',lines:['Earth today (2026)']};
+ if(ppm<429.4){for(let i=0;i<PAST.length-1;i++){const [y0,c0]=PAST[i],[y1,c1]=PAST[i+1];if(ppm<=c1){const y=Math.round(y0+(ppm-c0)/(c1-c0)*(y1-y0));
+   return{tag:'Measured',lines:[`Earth's level around ${y}`]}}}}
+ const ym=pathYear(PATHS.mid,ppm),yh=pathYear(PATHS.high,ppm);
+ return{tag:'Projected',lines:[ym?`About ${ym} on a middle emissions path`:'Not reached by 2200 on a middle path',
+  yh?`About ${yh} if emissions stay very high`:'Beyond 2200 even if emissions stay very high']}}
+function co2Note(ppm){return co2Context(ppm).lines.join(' ').replace(/, (about)/,' $1')}
 function readSliders(){
  const c={co2:+$('co2').value,h2o:+$('h2o').value,cloud:+$('cloud').value};
  $('co2v').textContent=c.co2+' ppm';$('h2ov').textContent=c.h2o+'%';$('cloudv').textContent=c.cloud+'%';
- sim.configure(c);
+ sim.configure(c);$('co2note').textContent=co2Note(c.co2);
 }
 ['co2','h2o','cloud'].forEach(id=>$(id).addEventListener('input',readSliders));
 $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=presets[b.dataset.p];
@@ -346,7 +375,7 @@ function drawScene(){const T=sim.t+al;
  // atmosphere layer boundary
  ctx.strokeStyle='#ffffff40';ctx.setLineDash([6,8]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,sim.BAND_TOP);ctx.lineTo(1000,sim.BAND_TOP);ctx.stroke();ctx.setLineDash([]);
  const fs=Math.max(15,12/k);ctx.fillStyle='#ffffffb0';ctx.font=`600 ${fs}px Inter,sans-serif`;ctx.textAlign='right';
- ctx.fillText('▲ Space   ▼ Lower atmosphere',990,sim.BAND_TOP-10);
+ if(k<.6){ctx.textAlign='left';ctx.fillText('▲ Space   ▼ Lower atmosphere',12,sim.BAND_TOP-10)}else ctx.fillText('▲ Space   ▼ Lower atmosphere',990,sim.BAND_TOP-10);
  // ground
  const gc=groundColor(Tsm);const gg=ctx.createLinearGradient(0,sim.GY,0,H);
  gg.addColorStop(0,`rgb(${gc})`);gg.addColorStop(1,`rgb(${gc.map(v=>v*.55|0)})`);
@@ -400,6 +429,16 @@ function drawScene(){const T=sim.t+al;
  for(const c of sim.clouds){ctx.fillStyle='#ffffffe0';
   for(const [dx,dy,r] of [[-48,6,22],[-20,-8,28],[14,-10,26],[44,4,22],[0,10,24]]){ctx.beginPath();ctx.arc(c.x+dx,c.y+dy,r,0,7);ctx.fill()}
   ctx.fillStyle='#c9d6e6';ctx.beginPath();ctx.ellipse(c.x,c.y+22,62,8,0,0,7);ctx.fill()}
+ { const ppm=sim.cfg.co2,cx=co2Context(ppm),f1=Math.max(26,(k<.6?14:20)/k),f2=Math.max(15,(k<.6?9.5:12)/k),pad=Math.max(12,(k<.6?6:9)/k);
+  ctx.font=`650 ${f1}px Sora,Inter,sans-serif`;const head=`${ppm} ppm CO₂`;let wd=ctx.measureText(head).width;
+  ctx.font=`500 ${f2}px Inter,sans-serif`;for(const l of cx.lines)wd=Math.max(wd,ctx.measureText(l).width);
+  if(cx.tag){ctx.font=`700 ${f2*.85}px Inter,sans-serif`;wd=Math.max(wd,ctx.measureText(cx.tag.toUpperCase()).width+ctx.measureText(head).width*0)}
+  const bw=wd+pad*2,bh=pad*2+f1*1.1+cx.lines.length*f2*1.35+(cx.tag?f2*1.2:0),bx=1000-14-bw,by=14;
+  ctx.fillStyle='rgba(6,16,40,.62)';ctx.beginPath();ctx.roundRect(bx,by,bw,bh,10);ctx.fill();
+  ctx.textAlign='left';let ty=by+pad;
+  if(cx.tag){ctx.font=`700 ${f2*.85}px Inter,sans-serif`;ctx.fillStyle=cx.tag==='Projected'?'#ffb4a8':cx.tag==='Today'?'#8fe0b5':'#bcd3f5';ctx.fillText(cx.tag,bx+pad,ty+f2*.85);ty+=f2*1.2}
+  ctx.font=`650 ${f1}px Sora,Inter,sans-serif`;ctx.fillStyle='#fff';ctx.fillText(head,bx+pad,ty+f1*.9);ty+=f1*1.1;
+  ctx.font=`500 ${f2}px Inter,sans-serif`;ctx.fillStyle='#dbe6f7';for(const l of cx.lines){ty+=f2*1.35;ctx.fillText(l,bx+pad,ty-f2*.3)} }
 }
 function ball(x,y,r,c){const g=ctx.createRadialGradient(x-r*.4,y-r*.4,r*.2,x,y,r);g.addColorStop(0,'#fff8');g.addColorStop(.35,c);g.addColorStop(1,c);
  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
