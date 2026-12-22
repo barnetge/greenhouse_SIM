@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenhouse Effect Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear, friendly science-class lab bench; the mechanism leads
+   IDEA: a cross-section of sky drawn like a textbook plate, but alive
+   PICTURE: the atmosphere slice with sunlight in and infrared bouncing back, thermometer beside it
+   COLOUR and TYPE: deep sky blue to dawn, sunlight yellow, infrared red; Sora headings, Inter body
+   LAYOUT: scene + thermometer first, controls directly below, chart and explainer after */
+:root{color-scheme:light dark;
+ --bg:light-dark(#eef3f8,#0b1220);--panel:light-dark(#ffffff,#121c2f);--ink:light-dark(#0f1a2b,#e6edf7);
+ --mute:light-dark(#4d5b70,#9fb0c8);--line:light-dark(#d5deea,#24324b);--sun:#f5b800;--ir:#e5372b;--sky:#1d4f91;--accent:light-dark(#1d4f91,#7fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;font-weight:650;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:22px;margin-bottom:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 48px}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;margin-bottom:16px}
+.top p{margin:4px 0 0;color:var(--mute);max-width:62ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:14px}
+.fig{position:relative;aspect-ratio:5/3;border-radius:14px;overflow:hidden;background:#0d2347;box-shadow:0 10px 30px -14px #0a1a3a88}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.today{display:flex;align-items:center;gap:6px;color:#2e9e6b;font-weight:600}.tri{width:0;height:0;border:5px solid transparent;border-left:8px solid #2e9e6b;border-right:0}
+.thermo{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.big{font:650 clamp(30px,3.4vw,40px)/1 Sora,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:var(--mute)}
+#thermo{width:96px;flex:1;min-height:220px}
+.units{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.units button{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:6px 12px;min-height:36px;cursor:pointer}
+.units button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:14px;color:var(--mute)}.legend span{display:inline-flex;align-items:center;gap:8px}.legend svg{flex:none}
+.follow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px;padding:12px 16px}
+.follow p{margin:0;flex:1 1 280px;font-size:15px}
+.btn.ir{background:#e5372b;border-color:#e5372b;color:#fff}
+.follow b{font-variant-numeric:tabular-nums}
+#scene{cursor:pointer}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin-top:14px;align-items:stretch}
+.play{display:flex;flex-direction:column;gap:8px}.play .small{margin-top:4px}
+.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--sun);border-color:var(--sun);color:#1a1300;min-width:130px}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,.units button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.speed{display:flex;gap:6px}.speed .btn{flex:1;padding:0 6px;font-weight:500;font-size:14px}
+.pair{display:flex;gap:8px}.pair .btn{flex:1;padding:0 10px}
+.spd{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px}.spdv{font:600 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#speed{width:100%;height:36px;accent-color:var(--accent)}.play{width:250px}
+.speed .btn[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.sl label{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.sl output{font-weight:500;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sl input{width:100%;height:44px;accent-color:var(--accent)}
+.sl .small{margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.chip{font:500 14px Inter,sans-serif;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.lower{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.chart{position:relative;height:220px}.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.tally{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px}
+.row b{font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.explain{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.explain p{margin:0;color:var(--mute)}.explain h3{margin:0 0 6px;font:600 17px Sora,sans-serif}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.controls{grid-template-columns:1fr}.play{width:auto;display:flex;flex-direction:column}.play .btn.primary{flex:1}.speed{flex:1;min-width:200px}
+ .sliders{grid-template-columns:1fr}.lower,.explain{grid-template-columns:1fr}}
+@media(max-width:600px){.stage{grid-template-columns:1fr}.thermo{flex-direction:row;flex-wrap:wrap;justify-content:space-between;text-align:left}
+ #thermo{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top">
+  <div>
+   <h1>What the greenhouse effect actually does</h1>
+   <p>Follow the light: sunlight comes from the Sun and lands on the ground, the warm ground gives off infrared, and CO₂ and water molecules catch it and send it back out in any direction.</p>
+  </div>
+ </div>
+
+ <div class="stage">
+  <div class="fig" id="fig"><canvas id="scene" aria-label="Animated atmosphere: yellow sunlight comes down, red infrared goes up from the ground and is caught by gas molecules and clouds" role="img"></canvas></div>
+  <div class="card thermo">
+   <div class="small">Surface temperature</div>
+   <div class="big" id="temp">–</div>
+   <div class="small" id="trend">&nbsp;</div>
+   <div class="small today"><i class="tri"></i>Earth's average today: about 15 °C</div>
+   <canvas id="thermo" aria-hidden="true"></canvas>
+   <div class="units" role="group" aria-label="Units">
+    <button id="uC" aria-pressed="true">°C</button><button id="uF" aria-pressed="false">°F</button>
+   </div>
+  </div>
+ </div>
+
+ <div class="follow card" id="followBar">
+  <button class="btn ir" id="followBtn">Highlight an infrared photon</button>
+  <p id="followMsg" aria-live="polite">Or click any red wavy photon in the picture to follow its path out to space.</p>
+  <button class="btn" id="clearBtn" hidden>Clear path</button>
+ </div>
+
+ <div class="legend" aria-label="Key">
+  <span><svg width="34" height="14" viewBox="0 0 34 14"><line x1="2" y1="7" x2="24" y2="7" stroke="#f5b800" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="7" r="5" fill="#ffd84a" stroke="#c99400"/></svg>Sunlight (visible) heats the ground</span>
+  <span><svg width="34" height="14" viewBox="0 0 34 14"><path d="M2 7q3-6 6 0t6 0 6 0 6 0 6 0" fill="none" stroke="#e5372b" stroke-width="2.6" stroke-linecap="round"/></svg>Infrared (heat) from the ground</span>
+  <span><svg width="44" height="18" viewBox="0 0 44 18"><circle cx="9" cy="9" r="6" fill="#e2483c"/><circle cx="22" cy="9" r="6.5" fill="#222831"/><circle cx="35" cy="9" r="6" fill="#e2483c"/></svg>CO₂</span>
+  <span><svg width="30" height="20" viewBox="0 0 30 20"><circle cx="15" cy="8" r="6.5" fill="#e2483c"/><circle cx="7" cy="14" r="4.5" fill="#f4f6f8" stroke="#8a96a8"/><circle cx="23" cy="14" r="4.5" fill="#f4f6f8" stroke="#8a96a8"/></svg>H₂O</span>
+  <span><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#e5372b" fill-opacity=".25" stroke="#e5372b" stroke-width="2"/></svg>Molecule shaking: it has absorbed infrared and will send it off in a random direction</span>
+ </div>
+
+ <div class="controls">
+  <div class="card play">
+   <button class="btn primary" id="playBtn">Pause</button>
+   <div class="pair"><button class="btn" id="resetBtn">Reset</button><button class="btn" id="stepBtn" title="Pause and move forward a moment">Step ▸</button></div>
+   <div class="spd"><label for="speed" class="small">Speed</label><output id="speedv" class="spdv">1×</output></div>
+   <input type="range" id="speed" min="0" max="100" step="0.5" aria-label="Simulation speed">
+   <div class="speed" role="group" aria-label="Speed presets">
+    <button class="btn" data-speed="0.1">0.1×</button>
+    <button class="btn" data-speed="0.25">0.25×</button>
+    <button class="btn" data-speed="1">1×</button>
+    <button class="btn" data-speed="10">10×</button>
+   </div>
+   <div class="small">Photons</div>
+   <div class="speed" role="group" aria-label="Number of photons">
+    <button class="btn" data-e="12" aria-pressed="true">Few</button>
+    <button class="btn" data-e="1" aria-pressed="false">Many</button>
+   </div>
+  </div>
+  <div class="card">
+   <div class="sliders">
+    <div class="sl"><label for="co2">CO₂ <output id="co2v"></output></label>
+     <input type="range" id="co2" min="0" max="1200" step="10" value="430">
+     <p class="small">Carbon dioxide, parts per million</p></div>
+    <div class="sl"><label for="h2o">Water vapour <output id="h2ov"></output></label>
+     <input type="range" id="h2o" min="0" max="100" step="1" value="50">
+     <p class="small">Humidity of the lower air</p></div>
+    <div class="sl"><label for="cloud">Cloud cover <output id="cloudv"></output></label>
+     <input type="range" id="cloud" min="0" max="100" step="1" value="30">
+     <p class="small">Clouds reflect sunlight and trap infrared</p></div>
+   </div>
+   <div class="presets"><span class="small">Try:</span><span id="presets"></span></div>
+  </div>
+ </div>
+
+ <div class="lower">
+  <div class="card">
+   <h2>Temperature over time</h2>
+   <div class="chart"><canvas id="chart" role="img" aria-label="Line chart of surface temperature over simulated time"></canvas></div>
+   <div class="key">
+    <span><i class="dot" style="background:var(--accent)"></i>Surface temperature</span>
+    <span><i class="dot" style="background:#2e9e6b"></i>15 °C: Earth's average today</span>
+    <span><i class="dot" style="background:#8a96a8"></i>−18 °C: Earth with no greenhouse gases</span>
+   </div>
+  </div>
+  <div class="card tally">
+   <h2>Where the light goes</h2>
+   <div id="tally"></div>
+   <div class="key">
+    <span><i class="dot" style="background:var(--sun)"></i>Sunlight (visible)</span>
+    <span><i class="dot" style="background:var(--ir)"></i>Infrared (heat)</span>
+   </div>
+  </div>
+ </div>
+
+ <div class="explain">
+  <div class="card"><h3>Sunlight passes through</h3><p>Visible light from the Sun goes straight through clear air and warms the ground. Clouds reflect some of it back to space before it arrives.</p></div>
+  <div class="card"><h3>Warm ground glows in infrared</h3><p>The warmer the ground, the more infrared it gives off; the amount rises with the fourth power of temperature. That is how the ground sheds heat.</p></div>
+  <div class="card"><h3>Gases send some of it back</h3><p>CO₂ and water molecules absorb infrared and re-emit it in a random direction, so some heads back down. The ground warms until enough escapes to balance the sunlight.</p></div>
+ </div>
+ <p class="note">A teaching model, not a climate forecast. The photons show the process; the temperature follows their average behaviour, worked out from thousands of simulated photons with the same rules, so it doesn't jump around. Bare ground in full sun comes out at −18 °C. With today's settings (430 ppm CO₂, 50% water vapour, 30% cloud) the model settles at 15.0 °C, matching Earth's measured average surface air temperature in 2025 (14.97 °C, Copernicus/ERA5), and pre-industrial air (280 ppm) settles about 1.4 °C cooler, close to the observed 1.47 °C of warming. The planet starts already settled at the temperature for the current settings. To keep the screen readable, CO₂ molecules are drawn on a log scale, matching how real CO₂ warming slows as levels rise.</p>
+</div>
+<script>
+{
+// Greenhouse photon engine. World units: 1000 x 600. Ground top at y=540.
+// Each photon carries `E` units of energy, so fewer photons give the same physics.
+function makeSim(rand){
+  rand=rand||Math.random;
+  const W=1000,GY=540,BAND_TOP=200,TAU=300,BASE_RATE=1.6,SPD=7,R=24,Q=0.6,HOLD=36;
+  const SUN={x:80,y:40};
+  const Href=TAU*BASE_RATE;
+  const s={W,GY,BAND_TOP,SUN,HOLD,photons:[],mols:[],clouds:[],flashes:[],H:Href,Href,t:0,E:12,
+    stats:{sun:0,reflected:0,irOut:0,irBack:0},cfg:{co2:280,h2o:50,cloud:30}};
+  const cloudSlots=[[330,280],[620,250],[150,300],[850,285],[480,240],[60,262],[960,300]];
+  function molRaw(c){return{co2:4.32*Math.log(1+c.co2/2),h2o:c.h2o*0.3}}
+  // Pre-computed with these same photon rules (Monte Carlo, 60,000 photons per cell):
+  // RET[clouds][molecules/6] = share of ground infrared that ends up back at the ground; SUNIN[clouds] = share of sunlight reaching the ground.
+  const RET=[[0, 0.0991, 0.1839, 0.2515, 0.3157, 0.3641, 0.4089, 0.4447, 0.485, 0.5128, 0.5394, 0.565, 0.5879, 0.6067, 0.6211], [0.0391, 0.1302, 0.2124, 0.2731, 0.3308, 0.3771, 0.4233, 0.4627, 0.4946, 0.5257, 0.5482, 0.5767, 0.5948, 0.6182, 0.6304], [0.0777, 0.1629, 0.2344, 0.2979, 0.3524, 0.3996, 0.4387, 0.474, 0.5066, 0.5328, 0.5608, 0.5846, 0.6085, 0.6199, 0.6384], [0.1173, 0.1965, 0.2636, 0.3221, 0.3761, 0.4179, 0.4564, 0.4944, 0.5208, 0.5477, 0.5698, 0.5919, 0.609, 0.6302, 0.6446], [0.1568, 0.2284, 0.2921, 0.3469, 0.3924, 0.4369, 0.4722, 0.5059, 0.5355, 0.5576, 0.582, 0.5996, 0.618, 0.6343, 0.6528], [0.1956, 0.259, 0.3189, 0.3708, 0.4146, 0.453, 0.4897, 0.5197, 0.546, 0.5686, 0.5927, 0.6129, 0.6271, 0.6425, 0.6621], [0.2254, 0.2859, 0.3439, 0.3904, 0.4312, 0.4704, 0.5008, 0.531, 0.556, 0.5783, 0.5963, 0.6174, 0.6328, 0.6537, 0.6656], [0.2498, 0.3062, 0.3602, 0.4045, 0.4508, 0.4793, 0.5117, 0.5396, 0.5633, 0.586, 0.6098, 0.6248, 0.6411, 0.6582, 0.6762]];
+  const SUNIN=[1, 0.8952, 0.8942, 0.8037, 0.8025, 0.7691, 0.73, 0.7275];
+  function balance(c){const r=molRaw(c),n=Math.min(83.9,r.co2+r.h2o),nc=Math.round(c.cloud/100*7),i=Math.floor(n/6),f=n/6-i,row=RET[nc];
+    return{ret:row[i]+(row[i+1]-row[i])*f,sun:SUNIN[nc]}}
+  function molCounts(c){const r=molRaw(c);return{co2:Math.round(r.co2),h2o:Math.round(r.h2o)}}
+  s.configure=function(c){
+    Object.assign(s.cfg,c);const n=molCounts(s.cfg);
+    for(const type of['co2','h2o']){
+      let have=s.mols.filter(m=>m.type===type);
+      while(have.length<n[type]){const m={type,x:rand()*W,y:BAND_TOP+30+rand()*(GY-BAND_TOP-50),
+        vx:(rand()-.5)*.4,vy:(rand()-.5)*.3,a:rand()*6.28,glow:0,busy:0};s.mols.push(m);have.push(m)}
+      while(have.length>n[type]){const m=have.pop();s.mols.splice(s.mols.indexOf(m),1)}
+    }
+    const nc=Math.round(s.cfg.cloud/100*7);s.bal=balance(s.cfg);
+    s.clouds=cloudSlots.slice(0,nc).map(([x,y])=>({x,y,w:150,h:46}));
+  };
+  s.setEnergy=function(E){
+    // keep the ground's heat unchanged, just repackage it
+    s.E=E;
+  };
+  function inCloud(p){for(const c of s.clouds){const dx=(p.x-c.x)/(c.w/2),dy=(p.y-c.y)/(c.h/2);if(dx*dx+dy*dy<1)return c}return null}
+  function sunPhoton(y0){
+    const tx=40+rand()*(W-60),ty=GY,dx=tx-SUN.x,dy=ty-SUN.y,L=Math.hypot(dx,dy);
+    const p={x:SUN.x+dx/L*46,y:SUN.y+dy/L*46,vx:dx/L*SPD,vy:dy/L*SPD,kind:'vis',hold:0,last:null,age:0};
+    if(y0!==undefined){const f=(y0-SUN.y)/dy;p.x+=dx*f;p.y=y0}
+    return p;
+  }
+  s.step=function(){
+    s.t++;const E=s.E;
+    // ground heat follows the average energy balance: sunlight absorbed in, infrared that finally escapes out
+    s.H+=BASE_RATE*s.bal.sun-(1-s.bal.ret)*s.H/TAU;
+    // sunlight from the sun
+    let n=BASE_RATE/E;while(n>0){if(rand()<n){s.photons.push(sunPhoton());s.stats.sun++}n-=1}
+    // ground thermal emission: energy leaves at H/TAU per step, in packets of E
+    let e=s.H/TAU/E;while(e>0){if(rand()<e){const x=20+rand()*(W-40);
+      const ang=-Math.PI/2+(rand()-.5)*2.1;
+      const np={x,y:GY-1,vx:Math.cos(ang)*SPD,vy:Math.sin(ang)*SPD,kind:'ir',hold:0,last:null,age:0,fresh:true};s.photons.push(np);
+      if(s.track&&s.track.status==='waiting'){const T=s.track;T.p=np;np.tracked=true;T.status='flying';
+        T.marks.push({type:T.ground?'reemit':'start',x,y:GY-1});T.pts.push(null);tpt(np)}
+      s.flashes.push({x,y:GY,life:20,kind:'ir'})}e-=1}
+    for(const m of s.mols){m.px=m.x;m.py=m.y;if(!m.busy){m.x+=m.vx;m.y+=m.vy;m.a+=.006}if(m.glow>0)m.glow--;
+      if(m.x<10||m.x>W-10)m.vx*=-1;if(m.y<BAND_TOP+20||m.y>GY-20)m.vy*=-1}
+    for(const f of s.flashes)f.life--;s.flashes=s.flashes.filter(f=>f.life>0);
+    const keep=[];
+    for(const p of s.photons){
+      p.age++;p.px=p.x;p.py=p.y;
+      if(p.hold>0){p.hold--;if(p.mol){p.x=p.mol.x;p.y=p.mol.y}
+        if(p.tracked)tpt(p);
+        if(p.hold===0){const a=rand()*Math.PI*2;p.vx=Math.cos(a)*SPD;p.vy=Math.sin(a)*SPD;p.reemit=24;if(p.mol)p.mol.busy=0;p.mol=null}
+        keep.push(p);continue}
+      if(p.reemit>0)p.reemit--;
+      p.x+=p.vx;p.y+=p.vy;
+      let wrapped=false;
+      if(p.kind==='ir'){if(p.x<0){p.x+=W;p.px=p.x;wrapped=true}if(p.x>W){p.x-=W;p.px=p.x;wrapped=true}}
+      if(p.tracked){if(wrapped)s.track.pts.push(null);
+        if(p.y<0){tpt({x:p.x,y:0});s.track.status='escaped';s.track.t1=s.t;s.track.marks.push({type:'escape',x:p.x,y:0});p.tracked=false;s.track.p=null}
+        else if(p.y>=GY){tpt({x:p.x,y:GY});s.track.status='waiting';s.track.ground++;s.track.marks.push({type:'ground',x:p.x,y:GY});p.tracked=false;s.track.p=null}
+        else tpt(p)}
+      if(p.y<0||p.x<-20||p.x>W+20){if(p.kind==='vis')s.stats.reflected++;else s.stats.irOut++;continue}
+      if(p.y>=GY){s.flashes.push({x:p.x,y:GY,life:28,kind:p.kind});if(p.kind==='ir')s.stats.irBack++;continue}
+      const c=inCloud(p);
+      if(c&&p.last!==c){p.last=c;
+        if(p.kind==='vis'&&p.vy>0&&rand()<.3){p.vy=-Math.abs(p.vy);p.vx=(rand()-.5)*4}
+        else if(p.kind==='ir'&&rand()<.5){p.hold=HOLD;if(p.tracked){const T=s.track;T.cloud++;T.marks.push({type:'catch',x:p.x,y:p.y,n:T.abs+T.cloud,cloud:true})}keep.push(p);continue}
+      } else if(!c)p.last=null;
+      if(p.kind==='ir'&&p.y>BAND_TOP){
+        for(const m of s.mols){if(m===p.lastMol)continue;const dx=m.x-p.x,dy=m.y-p.y;
+          if(dx*dx+dy*dy<R*R){p.lastMol=m;if(rand()<Q){m.glow=HOLD+30;m.busy=1;p.mol=m;p.x=m.x;p.y=m.y;p.hold=HOLD;
+            if(p.tracked){const T=s.track;T.abs++;tpt(p);T.marks.push({type:'catch',x:m.x,y:m.y,n:T.abs+T.cloud,mol:m.type})}}break}}
+      }
+      keep.push(p);
+    }
+    s.photons=keep;
+  };
+  // ---- following one infrared photon ----
+  s.track=null;
+  const tpt=(p)=>{const T=s.track;if(T.pts.length<12000)T.pts.push([p.x,p.y])};
+  s.follow=function(p){if(s.track&&s.track.p)s.track.p.tracked=false;
+    s.track={p:null,pts:[],marks:[],abs:0,cloud:0,ground:0,t0:s.t,t1:null,status:'waiting'};
+    if(p){p.tracked=true;s.track.p=p;s.track.status='flying';s.track.marks.push({type:'start',x:p.x,y:p.y});tpt(p)}};
+  s.unfollow=function(){if(s.track&&s.track.p)s.track.p.tracked=false;s.track=null};
+  s.eqH=function(){return Href*s.bal.sun/(1-s.bal.ret)};
+  s.eqTempK=function(){return 255*Math.pow(s.eqH()/Href,.25)};
+  s.tempK=function(){return 255*Math.pow(Math.max(s.H,1)/Href,.25)};
+  s.prefill=function(){const E=s.E,dy=GY-SUN.y;for(let y=SUN.y;y<GY;y+=SPD*(dy/Math.hypot(500,dy))){let n=BASE_RATE/E;while(n>0){if(rand()<n)s.photons.push(sunPhoton(y));n-=1}}};
+  s.reset=function(){s.track=null;s.photons=[];s.flashes=[];for(const m of s.mols){m.busy=0;m.glow=0}s.H=s.eqH();s.t=0;s.stats={sun:0,reflected:0,irOut:0,irBack:0};s.prefill()};
+  s.configure({});s.prefill();
+  return s;
+}
+const sim=makeSim();
+const $=id=>document.getElementById(id);
+const scene=$('scene'),ctx=scene.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,speed=1,acc=0,al=0,unit='C',history=[],emitCount=0,lastT=null;
+const presets=[
+ {name:'No greenhouse gases',co2:0,h2o:0,cloud:0},
+ {name:'Ice age',co2:180,h2o:40,cloud:30},
+ {name:'Pre-industrial',co2:280,h2o:50,cloud:30},
+ {name:'Today',co2:430,h2o:50,cloud:30},
+ {name:'Double pre-industrial CO₂',co2:560,h2o:50,cloud:30},
+ {name:'Steamy and overcast',co2:420,h2o:100,cloud:100}];
+$('presets').innerHTML=presets.map((p,i)=>`<button class="chip" data-p="${i}">${p.name}</button> `).join('');
+const fmt=k=>unit==='C'?`${(k-273.15).toFixed(1)} °C`:`${((k-273.15)*9/5+32).toFixed(1)} °F`;
+
+function readSliders(){
+ const c={co2:+$('co2').value,h2o:+$('h2o').value,cloud:+$('cloud').value};
+ $('co2v').textContent=c.co2+' ppm';$('h2ov').textContent=c.h2o+'%';$('cloudv').textContent=c.cloud+'%';
+ sim.configure(c);
+}
+['co2','h2o','cloud'].forEach(id=>$(id).addEventListener('input',readSliders));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=presets[b.dataset.p];
+ $('co2').value=p.co2;$('h2o').value=p.h2o;$('cloud').value=p.cloud;readSliders()});
+function setPlay(v){playing=v;$('playBtn').textContent=v?'Pause':'Play'}
+$('playBtn').addEventListener('click',()=>setPlay(!playing));
+// Run the model unseen until it has settled, so the planet starts at the right temperature for the current settings
+function warmStart(){sim.reset();Tsm=sim.tempK();history=[Tsm];acc=0;al=0}
+$('resetBtn').addEventListener('click',()=>{warmStart();lastMsg='';drawAll()});
+const SMIN=0.05,SMAX=10,toSpeed=v=>SMIN*Math.pow(SMAX/SMIN,v/100),toSlider=s=>100*Math.log(s/SMIN)/Math.log(SMAX/SMIN);
+function fmtSpeed(s){return (s<0.1?s.toFixed(2):s<1?s.toFixed(2).replace(/0$/,''):s<3?s.toFixed(1):Math.round(s))+'×'}
+function setSpeed(s){speed=s;$('speed').value=toSlider(s);$('speedv').textContent=fmtSpeed(s);
+ document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',Math.abs(+x.dataset.speed-s)<1e-6))}
+$('speed').addEventListener('input',()=>setSpeed(toSpeed(+$('speed').value)));
+document.querySelectorAll('[data-speed]').forEach(b=>b.addEventListener('click',()=>setSpeed(+b.dataset.speed)));
+function advance(){sim.step();Tsm+=(sim.tempK()-Tsm)*.1;if(sim.t%25===0){history.push(Tsm);if(history.length>600)history.splice(0,history.length-600)}}
+$('stepBtn').addEventListener('click',()=>{setPlay(false);for(let i=0;i<3;i++)advance();acc=0;al=0;drawAll()});
+document.querySelectorAll('[data-e]').forEach(b=>b.addEventListener('click',()=>{sim.setEnergy(+b.dataset.e);
+ document.querySelectorAll('[data-e]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('uC').addEventListener('click',()=>{unit='C';$('uC').setAttribute('aria-pressed',true);$('uF').setAttribute('aria-pressed',false);drawAll()});
+$('uF').addEventListener('click',()=>{unit='F';$('uF').setAttribute('aria-pressed',true);$('uC').setAttribute('aria-pressed',false);drawAll()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON/.test(e.target.tagName)){e.preventDefault();setPlay(!playing)}});
+
+function fit(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;
+ if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
+ return{w:r.width,h:r.height,d}}
+
+// smoothed temperature
+let Tsm=sim.tempK();
+function groundColor(k){const t=Math.max(0,Math.min(1,(k-245)/70));
+ const a=[[176,200,214],[122,140,90],[150,110,60],[170,70,40]];const s=t*3,i=Math.min(2,Math.floor(s)),f=s-i;
+ return a[i].map((v,j)=>Math.round(v+(a[i+1][j]-v)*f))}
+
+const lx=o=>o.px===undefined?o.x:o.px+(o.x-o.px)*al,ly=o=>o.py===undefined?o.y:o.py+(o.y-o.py)*al;
+function drawScene(){const T=sim.t+al;
+ const {w,h,d}=fit(scene);const k=w/1000;ctx.setTransform(d*k,0,0,d*k,0,0);const H=h/k;
+ const g=ctx.createLinearGradient(0,0,0,sim.GY);g.addColorStop(0,'#071433');g.addColorStop(.33,'#123a75');g.addColorStop(1,'#7fb4e3');
+ ctx.fillStyle=g;ctx.fillRect(0,0,1000,H);
+ // sun
+ const S=sim.SUN;const sg=ctx.createRadialGradient(S.x,S.y,20,S.x,S.y,190);sg.addColorStop(0,'#ffe9a0aa');sg.addColorStop(1,'#ffd34d00');
+ ctx.fillStyle=sg;ctx.beginPath();ctx.arc(S.x,S.y,190,0,7);ctx.fill();
+ ctx.strokeStyle='#ffe16a66';ctx.lineWidth=3;for(let i=0;i<12;i++){const a=i/12*6.283+T*.002;ctx.beginPath();ctx.moveTo(S.x+Math.cos(a)*50,S.y+Math.sin(a)*50);ctx.lineTo(S.x+Math.cos(a)*72,S.y+Math.sin(a)*72);ctx.stroke()}
+ const sd=ctx.createRadialGradient(S.x-10,S.y-10,4,S.x,S.y,42);sd.addColorStop(0,'#fffbe6');sd.addColorStop(.6,'#ffd84a');sd.addColorStop(1,'#f5a800');
+ ctx.fillStyle=sd;ctx.beginPath();ctx.arc(S.x,S.y,42,0,7);ctx.fill();
+ ctx.font=`700 ${Math.max(15,12/k)}px Inter,sans-serif`;ctx.textAlign='center';
+ // atmosphere layer boundary
+ ctx.strokeStyle='#ffffff40';ctx.setLineDash([6,8]);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,sim.BAND_TOP);ctx.lineTo(1000,sim.BAND_TOP);ctx.stroke();ctx.setLineDash([]);
+ const fs=Math.max(15,12/k);ctx.fillStyle='#ffffffb0';ctx.font=`600 ${fs}px Inter,sans-serif`;ctx.textAlign='right';
+ ctx.fillText('▲ Space   ▼ Lower atmosphere',990,sim.BAND_TOP-10);
+ // ground
+ const gc=groundColor(Tsm);const gg=ctx.createLinearGradient(0,sim.GY,0,H);
+ gg.addColorStop(0,`rgb(${gc})`);gg.addColorStop(1,`rgb(${gc.map(v=>v*.55|0)})`);
+ ctx.fillStyle=gg;ctx.fillRect(0,sim.GY,1000,H-sim.GY);
+ ctx.fillStyle='#ffffff30';ctx.fillRect(0,sim.GY,1000,2);
+ // ground flashes: warm glow where sunlight lands, red puff where infrared leaves
+ for(const f of sim.flashes){const r=f.kind==='vis'?34:22,al=f.life/28;
+  const fg=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,r);fg.addColorStop(0,f.kind==='vis'?`rgba(255,190,60,${al})`:`rgba(255,80,60,${al*.8})`);fg.addColorStop(1,'rgba(255,120,60,0)');
+  ctx.fillStyle=fg;ctx.beginPath();ctx.ellipse(f.x,f.y,r,r*.55,0,0,7);ctx.fill()}
+ ctx.fillStyle='#ffffffd0';ctx.textAlign='left';ctx.fillText('Ground',12,sim.GY+Math.max(30,26/k));
+ // molecules (vibrate while holding a photon)
+ for(const m of sim.mols){const v=m.glow>0?Math.sin(T*.9)*Math.min(1,m.glow/20)*3.5:0;
+  ctx.save();ctx.translate(lx(m),ly(m));
+  if(m.glow>0){const al=Math.min(1,m.glow/30);ctx.fillStyle=`rgba(255,90,70,${.28*al})`;ctx.beginPath();ctx.arc(0,0,22,0,7);ctx.fill();
+   ctx.strokeStyle=`rgba(255,120,90,${.9*al})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,22+Math.sin(T*.3)*3,0,7);ctx.stroke()}
+  ctx.rotate(m.a);
+  if(m.type==='co2'){ball(-12-v,0,6.5,'#e2483c');ball(12+v,0,6.5,'#e2483c');ball(0,0,7,'#222831')}
+  else{ball(-9-v,7+v*.5,4.6,'#f4f6f8');ball(9+v,7+v*.5,4.6,'#f4f6f8');ball(0,0,7,'#e2483c')}
+  ctx.restore()}
+ // followed photon's path
+ const TR=sim.track;
+ if(TR){ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  for(const [lw,col] of [[9,'rgba(255,255,255,.25)'],[3.2,'#ffffff']]){ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();let pen=false;
+   for(const q of TR.pts){if(!q){pen=false;continue}pen?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);pen=true}
+   if(TR.p&&TR.p.hold===0)ctx.lineTo(lx(TR.p),ly(TR.p));ctx.stroke()}
+  ctx.setLineDash([5,7]);ctx.strokeStyle='#ffffffb0';ctx.lineWidth=2;
+  for(let i=0;i<TR.marks.length-1;i++){const a=TR.marks[i],b=TR.marks[i+1];if(a.type==='ground'&&b.type==='reemit'){ctx.beginPath();ctx.moveTo(a.x,sim.GY+8);ctx.lineTo(b.x,sim.GY+8);ctx.stroke()}}
+  ctx.setLineDash([]);
+  const mf=Math.max(13,11/k);ctx.font=`700 ${mf}px Inter,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const m of TR.marks){
+   if(m.type==='catch'){ctx.fillStyle=m.cloud?'#5b6b82':'#e5372b';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.x+16,m.y-16,mf*.85,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillText(m.n,m.x+16,m.y-15)}
+   else if(m.type==='start'||m.type==='reemit'){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(m.x,m.y,6,0,7);ctx.fill()}
+   else if(m.type==='ground'){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(m.x-7,m.y-7);ctx.lineTo(m.x+7,m.y+7);ctx.moveTo(m.x+7,m.y-7);ctx.lineTo(m.x-7,m.y+7);ctx.stroke()}
+   else if(m.type==='escape'){ctx.fillStyle='#fff';ctx.beginPath();for(let i=0;i<10;i++){const r=i%2?6:15,a=i/10*6.283-1.57;ctx.lineTo(m.x+Math.cos(a)*r,10+Math.sin(a)*r)}ctx.fill();
+    ctx.font=`700 ${mf*1.05}px Inter,sans-serif`;ctx.textAlign=m.x>800?'right':m.x<200?'left':'center';ctx.fillText('Escaped to space',m.x+(m.x>800?-22:m.x<200?22:0),m.x>800||m.x<200?12:36)}}
+  ctx.textBaseline='alphabetic';ctx.restore()}
+ // photons
+ const few=sim.E>1,ps=few?1.5:1;const placed=[];let curTracked=false;const lab=(t,x,y)=>{if(TR&&TR.status!=='escaped'&&!curTracked)return;if(!few||placed.length>=3||y<sim.BAND_TOP+30||placed.some(q=>Math.abs(q[0]-x)<90&&Math.abs(q[1]-y)<30))return;placed.push([x,y]);ctx.fillStyle='#ffe2dc';ctx.font=`600 ${fs*.9}px Inter,sans-serif`;ctx.textAlign='center';ctx.fillText(t,x,y)};
+ for(const p of sim.photons){const X=lx(p),Y=ly(p);curTracked=!!p.tracked;ctx.globalAlpha=TR&&TR.status!=='escaped'&&!p.tracked?.35:1;
+  if(p.tracked&&p.hold===0){ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(X,Y,20,0,7);ctx.fill()}
+  if(p.hold>0){if(p.hold>sim.HOLD*.35)lab('absorbed',X,Y-30);continue}
+  if(p.kind==='vis'){const tr=few?5:2;ctx.strokeStyle='#ffd34d66';ctx.lineWidth=3*ps;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X-p.vx*tr,Y-p.vy*tr);ctx.lineTo(X,Y);ctx.stroke();
+   ctx.fillStyle='#ffe066';ctx.beginPath();ctx.arc(X,Y,3.6*ps,0,7);ctx.fill()}
+  else{const L=Math.hypot(p.vx,p.vy),ux=p.vx/L,uy=p.vy/L,amp=3*ps,n=few?16:12;
+   if(p.reemit>0){ctx.fillStyle=`rgba(255,110,80,${p.reemit/50})`;ctx.beginPath();ctx.arc(X,Y,14,0,7);ctx.fill();
+    lab('re-emitted',X,Y-22)}
+   ctx.strokeStyle='#ff4a3a';ctx.lineWidth=2.4*ps;ctx.lineCap='round';ctx.beginPath();
+   for(let i=0;i<=n;i++){const s=-i*1.8,o=Math.sin(i*1.1+T*.6)*amp;const x=X+ux*s-uy*o,y=Y+uy*s+ux*o;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}}
+ ctx.globalAlpha=1;
+ // clouds on top
+ for(const c of sim.clouds){ctx.fillStyle='#ffffffe0';
+  for(const [dx,dy,r] of [[-48,6,22],[-20,-8,28],[14,-10,26],[44,4,22],[0,10,24]]){ctx.beginPath();ctx.arc(c.x+dx,c.y+dy,r,0,7);ctx.fill()}
+  ctx.fillStyle='#c9d6e6';ctx.beginPath();ctx.ellipse(c.x,c.y+22,62,8,0,0,7);ctx.fill()}
+}
+function ball(x,y,r,c){const g=ctx.createRadialGradient(x-r*.4,y-r*.4,r*.2,x,y,r);g.addColorStop(0,'#fff8');g.addColorStop(.35,c);g.addColorStop(1,c);
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+function cssVar(n){probe.style.color=`var(${n})`;return getComputedStyle(probe).color}
+function drawThermo(){
+ const c=$('thermo');if(!c.offsetParent)return;const t=c.getContext('2d'),{w,h,d}=fit(c);t.setTransform(d,0,0,d,0,0);t.clearRect(0,0,w,h);
+ const cx=w/2,top=10,bot=h-28,br=16,tw=12,lo=-40,hi=50;const tc=Tsm-273.15;
+ const yOf=v=>bot-br-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*(bot-br-top-8);
+ t.fillStyle=cssVar('--line');t.beginPath();t.roundRect(cx-tw/2-3,top-3,tw+6,bot-top,10);t.fill();t.beginPath();t.arc(cx,bot,br+3,0,7);t.fill();
+ const col=tc<0?'#3b82c4':tc<25?'#e08a1e':'#d63b2b';t.fillStyle=col;
+ t.beginPath();t.arc(cx,bot,br,0,7);t.fill();const y=yOf(tc);t.fillRect(cx-tw/2,y,tw,bot-y);
+ const ey=yOf(15);t.fillStyle='#2e9e6b';t.beginPath();t.moveTo(cx-tw/2-5,ey);t.lineTo(cx-tw/2-13,ey-5);t.lineTo(cx-tw/2-13,ey+5);t.fill();
+ t.fillStyle=cssVar('--mute');t.font='12px Inter,sans-serif';t.textAlign='left';
+ for(const v of[-40,-20,0,20,40]){const yy=yOf(v);t.fillRect(cx+tw/2+4,yy,6,1);t.fillText(unit==='C'?v+'°':Math.round(v*9/5+32)+'°',cx+tw/2+13,yy+4)}
+}
+function drawChart(){
+ const c=$('chart'),t=c.getContext('2d'),{w,h,d}=fit(c);t.setTransform(d,0,0,d,0,0);t.clearRect(0,0,w,h);
+ const L=42,R=8,T=8,B=22,conv=v=>unit==='C'?v:v*9/5+32;
+ const vals=history.map(k=>k-273.15);const lo=Math.min(-25,...vals)-2,hi=Math.max(25,...vals)+2;
+ const y=v=>T+(1-(v-lo)/(hi-lo))*(h-T-B),N=Math.max(history.length,240),x=i=>L+i/(N-1)*(w-L-R);
+ t.font='12px Inter,sans-serif';t.fillStyle=cssVar('--mute');t.strokeStyle=cssVar('--line');t.lineWidth=1;t.textAlign='right';
+ const step=(hi-lo)>80?20:10;for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){t.beginPath();t.moveTo(L,y(v));t.lineTo(w-R,y(v));t.stroke();t.fillText(Math.round(conv(v))+'°',L-6,y(v)+4)}
+ t.setLineDash([4,4]);for(const [v,c] of [[-18,'#8a96a8'],[15,'#2e9e6b']]){t.strokeStyle=c;t.beginPath();t.moveTo(L,y(v));t.lineTo(w-R,y(v));t.stroke()}t.setLineDash([]);
+ t.textAlign='left';t.fillText('Simulated time →',L,h-5);
+ if(history.length>1){t.strokeStyle=cssVar('--accent');t.lineWidth=2.5;t.beginPath();vals.forEach((v,i)=>i?t.lineTo(x(i),y(v)):t.moveTo(x(i),y(v)));t.stroke()}
+}
+function drawTally(){
+ const s=sim.stats,ir=Math.max(1,s.irOut+s.irBack),sun=Math.max(1,s.sun);
+ const rows=[['Sunlight reflected by clouds',s.reflected,sun,'var(--sun)'],
+  ['Infrared escaping to space',s.irOut,ir,'#f08a7e'],['Infrared sent back to the ground',s.irBack,ir,'var(--ir)']];
+ $('tally').innerHTML=rows.map(([l,v,tot,c])=>{const pc=Math.round(v/tot*100);
+  return`<div class="row"><span>${l}</span><b>${pc}%</b><div class="bar"><i style="width:${pc}%;background:${c}"></i></div></div>`}).join('')+
+  `<p class="small" style="margin:0">Shares since the last reset. Sunlight in so far: ${s.sun.toLocaleString()} photons.</p>`;
+}
+function drawAll(){drawScene();updateFollow();drawThermo();drawChart();drawTally();
+ $('temp').textContent=fmt(Tsm);
+ if(history.length>20){const dT=Tsm-history[history.length-20];$('trend').textContent=Math.abs(dT)<.3?'Steady':dT>0?'Warming ▲':'Cooling ▼'}
+ else $('trend').textContent=playing?'Steady':'Paused'}
+
+let frame=0;
+function loop(){
+ if(playing){acc+=speed;while(acc>=1){advance();acc-=1}al=acc}
+ drawScene();if(++frame%6===0){updateFollow();drawThermo();drawChart();drawTally();$('temp').textContent=fmt(Tsm);
+  if(history.length>20){const dT=Tsm-history[history.length-20];$('trend').textContent=Math.abs(dT)<.3?'Steady':dT>0?'Warming ▲':'Cooling ▼'}
+  else $('trend').textContent=playing?'Steady':'Paused'}
+ requestAnimationFrame(loop)}
+
+const secs=st=>(st/60).toFixed(1)+' s';
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function followText(){const T=sim.track;
+ if(!T)return 'Or click any red wavy photon in the picture to follow its path out to space.';
+ const caught=T.abs+T.cloud,parts=`caught <b>${plural(caught,'time')}</b>${T.cloud?` (${T.cloud} by clouds)`:''}, sent back to the ground <b>${plural(T.ground,'time')}</b>`;
+ if(T.status==='escaped')return `Escaped to space after being ${parts}. Trip time: <b>${secs(T.t1-T.t0)}</b> at 1× speed.`;
+ if(T.status==='waiting'&&T.ground)return `It hit the ground and became heat. Following the infrared the ground gives off next… So far: ${parts}.`;
+ if(T.status==='waiting')return 'Waiting for the ground to give off the next infrared photon…';
+ return `Following: ${parts}. Time so far: <b>${secs(sim.t-T.t0)}</b>.`}
+let lastMsg='';
+function updateFollow(){const m=followText();if(m!==lastMsg){$('followMsg').innerHTML=m;lastMsg=m}
+ const T=sim.track;$('clearBtn').hidden=!T;$('followBtn').textContent=T&&T.status!=='escaped'?'Follow a different photon':T?'Highlight another photon':'Highlight an infrared photon'}
+$('followBtn').addEventListener('click',()=>{sim.follow(null);if(!playing)setPlay(true);updateFollow()});
+$('clearBtn').addEventListener('click',()=>{sim.unfollow();updateFollow();drawScene()});
+scene.addEventListener('click',e=>{const r=scene.getBoundingClientRect(),k=r.width/1000,x=(e.clientX-r.left)/k,y=(e.clientY-r.top)/k;
+ let best=null,bd=40*40;for(const p of sim.photons){if(p.kind!=='ir')continue;const dx=lx(p)-x,dy=ly(p)-y,dd=dx*dx+dy*dy;if(dd<bd){bd=dd;best=p}}
+ if(best){sim.follow(best);updateFollow();drawScene()}
+ else{$('followMsg').innerHTML='No infrared photon right there. Click closer to a red wavy line, or press the red button.';lastMsg=''}});
+readSliders();warmStart();setPlay(playing);setSpeed(1);updateFollow();
+const ro=new ResizeObserver(drawAll);ro.observe(document.body);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
